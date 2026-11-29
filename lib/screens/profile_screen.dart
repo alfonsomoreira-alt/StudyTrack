@@ -1660,30 +1660,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onTap: _cargando ? null : _cerrarSesion,
                         ),
 
-                        // ELIMINAR CUENTA - OPCION DISCRETA
+                        // ELIMINAR CUENTA - ACCION DE PELIGRO DESTACADA
                         const SizedBox(height: 8),
 
                         Card(
                           margin: const EdgeInsets.only(bottom: 9),
-                          elevation: 0,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF312628)
-                              : const Color(0xFFFBF5F6),
+                          elevation: 2,
+                          shadowColor: const Color(0xFFC62828).withValues(alpha: 0.3),
+                          color: const Color(0xFFC62828),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: const BorderSide(
+                              color: Color(0xFFFF5252),
+                              width: 1.5,
+                            ),
+                          ),
                           child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 6,
+                            ),
                             leading: const Icon(
-                              Icons.delete_outline,
-                              color: Color(0xFF9B626A),
+                              Icons.delete_forever_rounded,
+                              color: Colors.white,
+                              size: 30,
                             ),
                             title: Text(
                               _t('Eliminar cuenta', 'Excluir conta'),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color:
-                                    Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? const Color(0xFFDCA8AF)
-                                    : const Color(0xFF965E66),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
                               ),
                             ),
                             subtitle: Text(
@@ -1691,8 +1698,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 'Acción permanente e irreversible',
                                 'Ação permanente e irreversível',
                               ),
+                              style: const TextStyle(color: Colors.white),
                             ),
-                            trailing: const Icon(Icons.chevron_right, size: 18),
+                            trailing: const Icon(
+                              Icons.warning_amber_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
                             onTap: _cargando
                                 ? null
                                 : _solicitarEliminacionCuenta,
