@@ -1,6 +1,23 @@
-# 📚 StudyTrack
+<div align="center">
+  <img src="assets/images/logo_studytrack.png" alt="Logo de StudyTrack" width="170" />
+  <h1>StudyTrack</h1>
+  <p><strong>Tu compañero académico 📚</strong></p>
+  <p>Organizá tus materias, tareas, exámenes y actividades en un solo lugar.</p>
+  <p>
+    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" />
+    <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white" />
+    <img alt="Firebase" src="https://img.shields.io/badge/Firebase-DD9200?style=for-the-badge&logo=firebase&logoColor=white" />
+    <img alt="Firestore" src="https://img.shields.io/badge/Firestore-EF6C00?style=for-the-badge&logo=firebase&logoColor=white" />
+    <img alt="Android" src="https://img.shields.io/badge/Android-2E7D32?style=for-the-badge&logo=android&logoColor=white" />
+    <img alt="Español / Português" src="https://img.shields.io/badge/Espa%C3%B1ol%20%2F%20Portugu%C3%AAs-670810?style=for-the-badge&logoColor=white" />
+  </p>
+  <p><a href="#-funcionalidades">Funcionalidades</a> · <a href="#-tecnologías">Tecnologías</a> · <a href="#-cómo-ejecutar-el-proyecto">Instalación</a> · <a href="#-equipo-y-repositorio">Equipo</a></p>
+</div>
 
-**Tu compañero académico: organiza materias, tareas, exámenes y tu rutina de estudio.**
+---
+
+> [!IMPORTANT]
+> **Versión más reciente del equipo:** el trabajo integrado está en la rama [`integracion-equipo`](https://github.com/alfonsomoreira-alt/StudyTrack/tree/integracion-equipo), con Firebase Authentication, API Flask y Supabase. Esta rama `main` conserva una implementación anterior basada en Firestore. **Para probar la versión integrada, seleccioná `integracion-equipo` antes de clonar o descargar el código.**
 
 StudyTrack es una aplicación desarrollada con **Flutter y Dart** para ayudar a los estudiantes a organizar su vida académica. El proyecto reúne autenticación, gestión de materias, tareas y exámenes, calendario, seguimiento de actividades, funciones de ubicación, lectura de códigos QR y notificaciones. Los datos académicos se almacenan en **Cloud Firestore** y se vinculan a la cuenta autenticada.
 
