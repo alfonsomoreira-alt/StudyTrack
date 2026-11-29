@@ -239,12 +239,26 @@ Una vez agregadas las imágenes al repositorio, reemplaza este aviso por una gal
 
 ## 👥 Equipo y repositorio
 
-Proyecto académico desarrollado en equipo, con contribuciones a las pantallas, los servicios y la integración de la aplicación.
+StudyTrack es un proyecto académico desarrollado en equipo, con el objetivo de facilitar la organización y el seguimiento de las actividades de los estudiantes.
 
-**Repositorio principal:** [alfonsomoreira-alt/StudyTrack](https://github.com/alfonsomoreira-alt/StudyTrack)
+### Integrantes y contribuciones
 
-**Contribución de Nicolás Pivani:** desarrollo e integración de módulos de tareas, GPS y funciones relacionadas, según la distribución de trabajo comunicada. Las demás responsabilidades del equipo deben confirmarse antes de la publicación definitiva.
+**Alfonso Moreira Cubilla — Frontend y diseño UI/UX**
+
+Responsable de la identidad gráfica, el diseño visual y el desarrollo de interfaces de la aplicación, incluyendo las pantallas de Login, Dashboard y Perfil, además de mejoras en la experiencia del usuario.
+
+**Nicolás Pivani — Desarrollo de funcionalidades**
+
+Contribuyó al desarrollo e integración de funcionalidades como la gestión de tareas, el GPS y otras herramientas académicas, así como a la documentación del proyecto.
+
+**Angelo Pinto — Backend e integración**
+
+Responsable de la integración de la aplicación con los servicios de backend, incluyendo Firebase Authentication, la API Flask y la persistencia de información mediante Supabase.
+
+### Repositorio oficial
+
+[StudyTrack en GitHub](https://github.com/alfonsomoreira-alt/StudyTrack)
 
 ---
 
-**StudyTrack: toda tu organización académica en un solo lugar.**
+**StudyTrack — Tu compañero académico.**
