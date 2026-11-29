@@ -180,3 +180,31 @@ Antes de publicar esta versão, execute `009_aceite_documentos.sql` após `008` 
 * Debe tener buen contraste entre texto y fondo.
 * La aplicación debe mantener los datos aunque el usuario cierre la app.
 * Las contraseñas no deben guardarse en texto plano si utilizan autenticación real.
+
+---
+
+## 👥 Equipo y repositorio
+
+StudyTrack es un proyecto académico desarrollado en equipo, con el objetivo de facilitar la organización y el seguimiento de las actividades de los estudiantes.
+
+### Integrantes y contribuciones
+
+**Alfonso Moreira Cubilla — Frontend y diseño UI/UX**
+
+Responsable de la identidad gráfica, el diseño visual y el desarrollo de interfaces de la aplicación, incluyendo las pantallas de Login, Dashboard y Perfil, además de mejoras en la experiencia del usuario.
+
+**Nicolás Pivani — Desarrollo de funcionalidades**
+
+Contribuyó al desarrollo e integración de funcionalidades como la gestión de tareas, el GPS y otras herramientas académicas, así como a la documentación del proyecto.
+
+**Angelo Pinto — Backend e integración**
+
+Responsable de la integración de la aplicación con los servicios de backend, incluyendo Firebase Authentication, la API Flask y la persistencia de información mediante Supabase.
+
+### Repositorio oficial
+
+[StudyTrack en GitHub](https://github.com/alfonsomoreira-alt/StudyTrack)
+
+---
+
+**StudyTrack — Tu compañero académico.**
