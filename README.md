@@ -1,4 +1,36 @@
-# StudyTrack
+<div align="center">
+  <img src="assets/images/logo_studytrack.png" alt="Logo de StudyTrack" width="170" />
+  <h1>StudyTrack</h1>
+  <p><strong>Tu compañero académico 📚</strong></p>
+  <p>Organizá tus materias, tareas, exámenes y actividades en un solo lugar.</p>
+  <p>
+    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" />
+    <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white" />
+    <img alt="Firebase Auth" src="https://img.shields.io/badge/Firebase%20Auth-C58100?style=for-the-badge&logo=firebase&logoColor=white" />
+    <img alt="Supabase" src="https://img.shields.io/badge/Supabase-23875D?style=for-the-badge&logo=supabase&logoColor=white" />
+    <img alt="Flask API" src="https://img.shields.io/badge/Flask%20API-303030?style=for-the-badge&logo=flask&logoColor=white" />
+    <img alt="Android" src="https://img.shields.io/badge/Android-2E7D32?style=for-the-badge&logo=android&logoColor=white" />
+    <img alt="ES / PT" src="https://img.shields.io/badge/ES%20%2F%20PT-670810?style=for-the-badge&logoColor=white" />
+  </p>
+  <p><a href="#-funcionalidades-principales">Funcionalidades</a> · <a href="#executar-a-versão-integrada">Ejecución</a> · <a href="#arquivos-da-integração">Arquitectura</a></p>
+</div>
+
+---
+
+> [!NOTE]
+> **Versión integrada del equipo — en preparación para la presentación.** Firebase Authentication gestiona el acceso y la API Flask conecta los datos académicos con Supabase. El APK se publicará en **Releases** después de completar las pruebas finales. La rama `main` todavía contiene una implementación anterior.
+
+## ✨ Funcionalidades principales
+
+| Área | Funciones del proyecto |
+| --- | --- |
+| **Acceso y perfil** | Registro, inicio de sesión, preferencias, datos del usuario y confirmación para eliminar la cuenta de Firebase |
+| **Organización académica** | Materias, tareas, exámenes y sesiones de estudio |
+| **Planificación** | Calendario, próximas actividades y recordatorios |
+| **Herramientas** | GPS, mapas y lectura de códigos QR |
+| **Experiencia** | Interfaz en español y portugués, con modos claro y oscuro |
+
+> **Nota sobre privacidad:** la eliminación de la cuenta de Firebase está implementada en el cliente; la eliminación completa de datos académicos en Supabase requiere una operación de servidor verificada.
 
 Esta versão mantém o login por e-mail e Google no Firebase Authentication e envia os dados do aplicativo à API Flask. Perfil, foto, matérias, tarefas, provas, sessões de estudo, plano e histórico de avisos são persistidos no Supabase. A interface usa português brasileiro e espanhol.
 
