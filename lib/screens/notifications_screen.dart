@@ -66,6 +66,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Color get _acento => _esOscuro ? coral : bordo;
 
+  // Paleta crema en modo claro, superficies contrastadas en modo oscuro.
+  Color _fondoAviso(bool leida) {
+    if (!_esOscuro) return leida ? cremaLeida : cremaNoLeida;
+    final colores = Theme.of(context).colorScheme;
+    return leida ? colores.surfaceContainerLow : colores.surfaceContainerHigh;
+  }
+
+  Color _bordeAviso(bool leida) {
+    if (!_esOscuro) return leida ? bordeLeida : bordeNoLeida;
+    return Theme.of(context).dividerColor;
+  }
+
+  Color get _textoAviso =>
+      _esOscuro ? Theme.of(context).colorScheme.onSurface : textoPrincipal;
+
+  Color get _detalleAviso =>
+      _esOscuro ? Theme.of(context).colorScheme.onSurfaceVariant : textoSecundario;
+
+  Color get _colorLeida => _esOscuro ? const Color(0xFF9AC9A4) : verdeLeida;
+
   // =====================================================
   // INICIAR ESCUCHA DE NOTIFICACIONES
   // =====================================================
@@ -425,7 +445,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   // ============================
 
                   return Card(
-                    color: leida ? cremaLeida : cremaNoLeida,
+                    color: _fondoAviso(leida),
 
                     surfaceTintColor: Colors.transparent,
 
@@ -437,7 +457,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       borderRadius: BorderRadius.circular(12),
 
                       side: BorderSide(
-                        color: leida ? bordeLeida : bordeNoLeida,
+                        color: _bordeAviso(leida),
 
                         width: 1,
                       ),
@@ -457,7 +477,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         height: 42,
 
                         decoration: BoxDecoration(
-                          color: bordo.withValues(alpha: 0.08),
+                          color: _acento.withValues(alpha: _esOscuro ? 0.16 : 0.08),
 
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -469,7 +489,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ? Icons.alarm
                               : Icons.notifications_active,
 
-                          color: bordo,
+                          color: _acento,
                         ),
                       ),
 
@@ -484,7 +504,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ? FontWeight.normal
                               : FontWeight.bold,
 
-                          color: textoPrincipal,
+                          color: _textoAviso,
                           fontSize: 15,
                         ),
                       ),
@@ -498,8 +518,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: Text(
                           detalle,
 
-                          style: const TextStyle(
-                            color: textoSecundario,
+                          style: TextStyle(
+                            color: _detalleAviso,
                             fontSize: 13,
                           ),
                         ),
@@ -511,12 +531,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       // LEÍDA / NO LEÍDA
                       // ========================
                       trailing: leida
-                          ? const Icon(
+                          ? Icon(
                               Icons.check_circle_outline,
-                              color: verdeLeida,
+                              color: _colorLeida,
                               size: 22,
                             )
-                          : const Icon(Icons.circle, size: 11, color: bordo),
+                          : Icon(Icons.circle, size: 11, color: _acento),
 
                       // ========================
                       // MARCAR COMO LEÍDA
