@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/app_data.dart';
 import '../services/studytrack_repository.dart';
+import '../services/plan_service.dart';
 
 // =====================================================
 // MODELO PARA DESCRIBIR LOS BENEFICIOS
@@ -137,15 +138,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
       final data = doc.data();
 
-      final valor = (data?['plan'] ?? 'gratis').toString();
-
-      // Compatibilidad con la versión anterior.
-      final plan = valor == 'free' ? 'gratis' : valor;
+      final plan = PlanService.normalizarPlan(data?['plan']);
 
       setState(() {
-        planActual = ['gratis', 'pro', 'premium'].contains(plan)
-            ? plan
-            : 'gratis';
+        planActual = plan;
 
         planSeleccionado = planActual;
         cargando = false;
@@ -217,9 +213,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
       mostrarMensaje(
         _t(
           'Plan "${nombrePlan(planSeleccionado)}" '
-              'aplicado correctamente.',
+              'aplicado. Los límites de tareas y rutas GPS ya corresponden a este plan.',
           'Plano "${nombrePlan(planSeleccionado)}" '
-              'aplicado com sucesso.',
+              'aplicado. Os limites de tarefas e rotas GPS agora correspondem a este plano.',
         ),
       );
     } catch (error) {
@@ -865,14 +861,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
           Expanded(
             child: Text(
               _t(
-                'Los beneficios adicionales de este '
-                    'plan están previstos para futuras '
-                    'versiones. Seleccionarlo ahora '
-                    'no desbloquea nuevas funciones.',
-                'Os benefícios adicionais deste '
-                    'plano estão previstos para '
-                    'versões futuras. Selecioná-lo '
-                    'agora não libera novos recursos.',
+                'Este plan modifica los límites de tareas y rutas GPS. '
+                    'Las demás funciones avanzadas que se muestran '
+                    'son propuestas para futuras versiones.',
+                'Este plano altera os limites de tarefas e rotas GPS. '
+                    'As demais funções avançadas mostradas '
+                    'são propostas para versões futuras.',
               ),
 
               style: TextStyle(
@@ -1113,6 +1107,36 @@ class _PaywallScreenState extends State<PaywallScreen> {
             const SizedBox(height: 14),
 
             // ========================================
+            // BENEFICIOS ACTIVOS EN ESTA DEMOSTRACIÓN
+            // ========================================
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _fondoIcono(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _t(
+                  'FUNCIONES ACTIVAS: '
+                  '${PlanService.limiteTareasParaPlan(idPlan) == null ? "Tareas ilimitadas" : "Hasta ${PlanService.limiteTareasParaPlan(idPlan)} tareas"}'
+                  ' · '
+                  '${PlanService.limiteRutasParaPlan(idPlan) == null ? "Rutas GPS ilimitadas" : "${PlanService.limiteRutasParaPlan(idPlan)} rutas GPS por día"}',
+                  'RECURSOS ATIVOS: '
+                  '${PlanService.limiteTareasParaPlan(idPlan) == null ? "Tarefas ilimitadas" : "Até ${PlanService.limiteTareasParaPlan(idPlan)} tarefas"}'
+                  ' · '
+                  '${PlanService.limiteRutasParaPlan(idPlan) == null ? "Rotas GPS ilimitadas" : "${PlanService.limiteRutasParaPlan(idPlan)} rotas GPS por dia"}',
+                ),
+                style: TextStyle(
+                  color: _textoPrincipal(context),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ========================================
             // BENEFICIOS DE PLANES ANTERIORES
             // ========================================
             if (!esGratis) _beneficiosIncluidos(idPlan),
@@ -1271,18 +1295,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
     return Center(
       child: Text(
         _t(
-          'Demostración académica de StudyTrack. '
-              'No se realizan cobros reales. '
-              'Los planes Pro y Premium representan '
-              'propuestas de futuras funcionalidades '
-              'y actualmente no desbloquean '
-              'herramientas exclusivas.',
-          'Demonstração acadêmica do StudyTrack. '
-              'Nenhuma cobrança real é realizada. '
-              'Os planos Pro e Premium representam '
-              'propostas de funcionalidades futuras '
-              'e atualmente não liberam '
-              'ferramentas exclusivas.',
+          'Demostración académica: no se realizan cobros reales. '
+              'Al aplicar un plan se modifican los límites de tareas '
+              'y rutas GPS. Los demás beneficios anunciados '
+              'siguen en desarrollo.',
+          'Demonstração acadêmica: nenhuma cobrança real é realizada. '
+              'Aplicar um plano altera os limites de tarefas '
+              'e rotas GPS. Os demais benefícios anunciados '
+              'ainda estão em desenvolvimento.',
         ),
 
         textAlign: TextAlign.center,
