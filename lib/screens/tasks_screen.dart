@@ -135,12 +135,16 @@ class _TasksScreenState extends State<TasksScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_t('Función Premium 🔒', 'Recurso Premium 🔒')),
+        title: Text(_t('Límite del plan 🔒', 'Limite do plano 🔒')),
         content: Text(_t(
-          'El plan Free permite crear hasta 5 tareas.\n\n'
-          'Activá Premium para crear tareas ilimitadas.',
-          'O plano Free permite criar até 5 tarefas.\n\n'
-          'Ative o Premium para criar tarefas ilimitadas.',
+          'Llegaste al límite de tareas de tu plan actual ('
+          '${PlanService.nombrePlanActual}): '
+          '${PlanService.limiteTareasActual ?? "sin límite"}. '
+          'Podés cambiar de plan desde Perfil.',
+          'Você atingiu o limite de tarefas do seu plano atual ('
+          '${PlanService.nombrePlanActual}): '
+          '${PlanService.limiteTareasActual ?? "sem limite"}. '
+          'Você pode mudar de plano no Perfil.',
         )),
         actions: [
           TextButton(
