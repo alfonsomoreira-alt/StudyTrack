@@ -204,7 +204,7 @@ class _LegalAcceptanceScreenState extends State<LegalAcceptanceScreen> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancelar'),
+                  child: Text(_t(context, 'Cancelar', 'Cancelar')),
                 ),
               ],
             ),
