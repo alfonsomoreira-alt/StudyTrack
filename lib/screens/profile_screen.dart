@@ -1180,27 +1180,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    // Paso 3: advertencia explícita sobre los datos que aún
-    // permanecen en Supabase. Es la última opción de cancelar.
-    final eliminarSoloFirebase = await showDialog<bool>(
+    // Paso 3: última confirmación. Todos los datos asociados se eliminan.
+    final confirmarDefinitiva = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: Text(_t('Última confirmación', 'Última confirmação')),
-        content: Text(
-          _t(
-            'Esta versión eliminará realmente tu cuenta de Firebase '
-                'Authentication. Sin embargo, tus materias, tareas '
-                'y otros datos almacenados en Supabase NO se borrarán '
-                'todavía y podrían quedar inaccesibles.\n\n'
-                'Usá solamente una cuenta de prueba. ¿Querés continuar?',
-            'Esta versão excluirá de verdade sua conta do Firebase '
-                'Authentication. Porém, suas disciplinas, tarefas '
-                'e outros dados armazenados no Supabase NÃO serão '
-                'excluídos ainda e poderão ficar inacessíveis.\n\n'
-                'Use apenas uma conta de teste. Deseja continuar?',
-          ),
-        ),
+        content: Text(_t(
+          'Se eliminarán definitivamente tu cuenta de Firebase y tus datos '
+              'de StudyTrack almacenados en Supabase y Firestore. '
+              'No podrás recuperarlos. ¿Querés continuar?',
+          'Sua conta do Firebase e os dados do StudyTrack no Supabase '
+              'e Firestore serão excluídos permanentemente. '
+              'Não será possível recuperá-los. Deseja continuar?',
+        )),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1208,46 +1201,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              _t('Eliminar solo Firebase', 'Excluir apenas Firebase'),
-            ),
+            child: Text(_t('Eliminar definitivamente', 'Excluir definitivamente')),
           ),
         ],
       ),
     );
-    if (!mounted || eliminarSoloFirebase != true) return;
+    if (!mounted || confirmarDefinitiva != true) return;
 
-    // La cuenta no debe haber cambiado durante la confirmación final.
     if (FirebaseAuth.instance.currentUser?.uid != usuario.uid) {
-      _mensaje(
-        _t(
-          'La sesión cambió. Operación cancelada.',
-          'A sessão mudou. Operação cancelada.',
-        ),
-      );
+      _mensaje(_t(
+        'La sesión cambió. Operación cancelada.',
+        'A sessão mudou. Operação cancelada.',
+      ));
       return;
     }
 
     setState(() => _cargando = true);
     try {
-      // Paso 4: BORRADO REAL del usuario actual de Firebase Auth.
-      // ATENCIÓN: NO elimina los registros de Supabase.
-      await usuario.delete();
+      // El servidor verifica la reautenticación reciente y elimina Firestore,
+      // Supabase y Firebase Auth. Si falla, NO informa eliminación completa.
+      await ApiClient.instance.eliminarCuentaDefinitivamente();
 
-      // Limpiar la sesión de la API aun si el servidor responde 401.
+      // Limpiar datos locales propios de la identidad eliminada.
+      // Las preferencias globales (idioma/tema) pertenecen al dispositivo.
       try {
-        await ApiClient.instance.signOut();
+        final claves = await _preferencias.getKeys();
+        for (final clave in claves) {
+          if (clave.startsWith('studytrack_${usuario.uid}_') ||
+              clave == 'studytrack_sesion_pendiente_${usuario.uid}' ||
+              clave.startsWith('studytrack_criacoes_${usuario.uid}_')) {
+            await _preferencias.remove(clave);
+          }
+        }
       } catch (error) {
-        debugPrint('No se pudo cerrar sesión en la API: $error');
+        debugPrint('No se pudieron limpiar todas las preferencias locales: $error');
       }
 
-      // Firebase suele cerrar la sesión al eliminar la cuenta.
-      // Forzamos el cierre si aún queda una sesión local.
       try {
         await FirebaseAuth.instance.signOut();
       } catch (error) {
-        debugPrint('No se pudo limpiar la sesión Firebase: $error');
+        debugPrint('No se pudo limpiar la sesión de Firebase: $error');
       }
+      ApiClient.instance.limpiarSesionLocal();
 
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -1256,42 +1251,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            _t(
-              'Cuenta de Firebase eliminada. Los datos de Supabase '
-                  'siguen pendientes de eliminación.',
-              'Conta do Firebase excluída. Os dados do Supabase '
-                  'ainda precisam ser excluídos.',
-            ),
-          ),
-        ),
-      );
-    } on FirebaseAuthException catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(_t(
+          'Cuenta y datos eliminados definitivamente.',
+          'Conta e dados excluídos definitivamente.',
+        )),
+      ));
+    } on ApiException catch (error) {
       if (!mounted) return;
-      _mensaje(
-        error.code == 'requires-recent-login'
-            ? _t(
-                'Por seguridad, volvé a iniciar sesión y '
-                    'reintentá la eliminación.',
-                'Por segurança, entre novamente na conta '
-                    'e tente excluir outra vez.',
-              )
-            : _t(
-                'No se pudo eliminar la cuenta de Firebase: ${error.code}',
-                'Não foi possível excluir a conta do Firebase: ${error.code}',
-              ),
-      );
+      _mensaje(_t(
+        'No se completó la eliminación. Podés volver a intentarlo. ',
+        'A exclusão não foi concluída. Você pode tentar novamente. ',
+      ) + error.message);
     } catch (error) {
-      debugPrint('Error eliminando la cuenta de Firebase: $error');
+      debugPrint('Error durante la eliminación definitiva: $error');
       if (mounted) {
-        _mensaje(
-          _t(
-            'No fue posible confirmar la eliminación.',
-            'Não foi possível confirmar a exclusão.',
-          ),
-        );
+        _mensaje(_t(
+          'No se confirmó la eliminación total. Volvé a intentarlo.',
+          'A exclusão total não foi confirmada. Tente novamente.',
+        ));
       }
     } finally {
       if (mounted) setState(() => _cargando = false);
