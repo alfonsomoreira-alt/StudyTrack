@@ -315,20 +315,68 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (esGmail && !usuario.emailVerified) {
-        await FirebaseAuth.instance.signOut();
-
-        if (!mounted) return;
-
-        mostrarMensaje(
-          _t(
-            'Primero tenés que verificar tu Gmail. '
-                'Revisá tu correo de verificación.',
-            'Primeiro você precisa verificar '
-                'seu Gmail. Confira o e-mail '
-                'de verificação.',
+        // El usuario está autenticado temporalmente: puede pedir el enlace
+        // antes de cerrar la sesión, incluso si se registró hace tiempo.
+        final reenviar = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(_t('Verificá tu correo', 'Verifique seu e-mail')),
+            content: Text(_t(
+              'Tu Gmail todavía no está verificado. '
+                  '¿Querés que enviemos un enlace de verificación?',
+              'Seu Gmail ainda não foi verificado. '
+                  'Deseja receber um link de verificação?',
+            )),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(_t('Ahora no', 'Agora não')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(_t('Enviar enlace', 'Enviar link')),
+              ),
+            ],
           ),
         );
 
+        String mensaje = _t(
+          'Verificá tu Gmail para entrar a StudyTrack.',
+          'Verifique seu Gmail para entrar no StudyTrack.',
+        );
+        if (reenviar == true) {
+          try {
+            await FirebaseAuth.instance.setLanguageCode(
+              languageController.locale.languageCode,
+            );
+            await usuario.sendEmailVerification();
+            mensaje = _t(
+              'Te enviamos el enlace de verificación. '
+                  'Revisá la bandeja de entrada y el spam.',
+              'Enviamos o link de verificação. '
+                  'Confira a caixa de entrada e o spam.',
+            );
+          } on FirebaseAuthException catch (error) {
+            mensaje = error.code == 'too-many-requests'
+                ? _t(
+                    'Demasiados intentos. Probá nuevamente más tarde.',
+                    'Muitas tentativas. Tente novamente mais tarde.',
+                  )
+                : _t(
+                    'No se pudo enviar el enlace. Intentá nuevamente.',
+                    'Não foi possível enviar o link. Tente novamente.',
+                  );
+          } catch (_) {
+            mensaje = _t(
+              'No se pudo enviar el enlace. Intentá nuevamente.',
+              'Não foi possível enviar o link. Tente novamente.',
+            );
+          }
+        }
+
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
+        mostrarMensaje(mensaje);
         return;
       }
 
