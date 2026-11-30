@@ -135,6 +135,31 @@ class _StudySessionScreenState extends State<StudySessionScreen>
     if (conservar == false && mounted) await _descartarSesion();
   }
 
+  Future<void> _confirmarDescarte() async {
+    if (_guardando) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('¿Descartar sesión?', 'Descartar sessão?')),
+        content: Text(_t(
+          'El tiempo que todavía no guardaste en la API se perderá.',
+          'O tempo ainda não salvo na API será perdido.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_t('Cancelar', 'Cancelar')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_t('Descartar', 'Descartar')),
+          ),
+        ],
+      ),
+    );
+    if (confirmar == true && mounted) await _descartarSesion();
+  }
+
   Future<void> _descartarSesion() async {
     _actualizador?.cancel();
     _reloj.stop();
@@ -439,7 +464,7 @@ class _StudySessionScreenState extends State<StudySessionScreen>
                         ),
                         OutlinedButton.icon(
                           onPressed: _guardando || _sesionId == null
-                              ? null : _descartarSesion,
+                              ? null : _confirmarDescarte,
                           icon: const Icon(Icons.restart_alt),
                           label: Text(_t('Descartar', 'Descartar')),
                         ),
