@@ -22,6 +22,22 @@
           }
         },
         {
+          "client_id": "306413881045-bik4dqbhb5ggetbalkg48c8b6khga6b6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.studytrack",
+            "certificate_hash": "fba9550375b8554686b8b5da8b3e41766be39885"
+          }
+        },
+        {
+          "client_id": "306413881045-gg5f7gob8m9i4ent7el5ss0odhkl5q47.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.studytrack",
+            "certificate_hash": "79c0b841b3db71f29386b5e20f517e9ed10ba913"
+          }
+        },
+        {
           "client_id": "306413881045-sdubc3b9b5qfj93oipmu51ahlhllslm5.apps.googleusercontent.com",
           "client_type": 3
         }
