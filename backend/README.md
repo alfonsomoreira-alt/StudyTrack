@@ -17,6 +17,14 @@ A importação usa a identidade confirmada pelo Firebase. Ela avança em lotes e
 
 O app mantém os lembretes locais Android e os serviços de mapas. A tela de cadastro aguarda a conexão com a API após criar a identidade no Firebase. Para gerar a nova versão do app, execute `flutter pub get` e compile o projeto Flutter. O Gradle 8.14 do projeto é compatível com o Java 21 usado na validação.
 
+### Exclusão definitiva de contas Firebase
+
+O Flutter exige confirmação do e-mail, palavra ELIMINAR, 30 segundos e reautenticação no provedor Firebase. A operação final é `DELETE /api/auth/firebase/conta`, com `Authorization: Bearer <Firebase ID token>` (não o JWT da API). O backend valida o UID e `auth_time` de no máximo 5 minutos, e usa **apenas o UID verificado** para identificar o registro SQL.
+
+A rota remove recursivamente `usuarios/{uid}` e subcoleções antigas no Firestore, chama `excluir_conta_studytrack` para eliminar o usuário ligado a esse UID e seus registros em Supabase, confirma que o usuário SQL não existe mais e, por último, remove a identidade no Firebase Authentication. Falhas anteriores não removem a identidade, permitindo que o usuário se autentique novamente e retome a exclusão. A interface não anuncia sucesso diante de erro. Todas as etapas precisam estar implantadas com uma conta de serviço Firebase autorizada a excluir usuários e apagar documentos Firestore.
+
+**Limitação histórica:** contas removidas apenas do Firebase pelas versões antigas ainda podem ter linhas em Supabase sem `firebase_uid` atual; por segurança, a nova rota não apaga dados somente por igualdade de e-mail. Esses registros precisam de recuperação da conta legada ou limpeza administrativa após validação de titularidade. Os dados globais de configuração do app não são apagados.
+
 ### Publicação dos termos e do aviso
 
 Complete os campos entre colchetes com a identidade e o contato oficial do responsável, as bases dos recursos opcionais, o provedor de e-mail, os dados sobre transferências internacionais e os prazos de conservação. Confira no Flutter como permissões, câmera e armazenamento local são usados. Se o público incluir menores de idade, valide o fluxo e o aviso de acordo com o melhor interesse desse público. [Orientação da ANPD](https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-divulga-enunciado-sobre-o-tratamento-de-dados-pessoais-de-criancas-e-adolescentes)
