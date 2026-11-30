@@ -234,6 +234,30 @@ class ApiClient {
     }
   }
 
+  /// La API valida directamente el token Firebase y borra los datos en
+  /// Firestore, Supabase y Firebase Auth, en ese orden.
+  /// No requiere conservar un registro SQL para reintentar una eliminación.
+  Future<void> eliminarCuentaDefinitivamente() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final firebaseToken = await _firebaseToken();
+    if (uid == null || firebaseToken == null || firebaseToken.isEmpty) {
+      throw ApiException(
+        401,
+        _mensajeApi('Volvé a verificar tu identidad.', 'Confirme sua identidade novamente.'),
+      );
+    }
+    final respuesta = await _send(
+      'DELETE',
+      '/api/auth/firebase/conta',
+      token: firebaseToken,
+    );
+    _checked(respuesta);
+    _clearSession();
+  }
+
+  /// Solo limpia la sesión del dispositivo; no realiza peticiones a la API.
+  void limpiarSesionLocal() => _clearSession();
+
   Future<void> signOut() async {
     try {
       if (_token != null) await request('POST', '/api/auth/logout');
