@@ -131,8 +131,10 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
       await widget.repositorio.actualizarMetaSemanal(nueva);
       if (mounted) _mensaje(_t('Meta actualizada.', 'Meta atualizada.'));
     } catch (_) {
-      if (mounted) _mensaje(_t('No se pudo actualizar la meta.',
-          'Não foi possível atualizar a meta.'));
+      if (mounted) {
+        _mensaje(_t('No se pudo actualizar la meta.',
+            'Não foi possível atualizar a meta.'));
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
