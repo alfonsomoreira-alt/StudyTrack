@@ -5,6 +5,10 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'language_controller.dart';
+
+String _mensajeDatos(String es, String pt) =>
+    languageController.isPortuguese ? pt : es;
 
 class AppTimestamp {
   final DateTime _date;
@@ -109,9 +113,9 @@ class AppRecord {
 
   void _requireOwner() {
     if (ownerUid == null || ownerUid != client.firebaseUid) {
-      throw const ApiException(
+      throw ApiException(
         401,
-        'Este registro pertence a outra sessão. Entre novamente.',
+        _mensajeDatos('Este registro pertenece a otra sesión. Iniciá sesión nuevamente.', 'Este registro pertence a outra sessão. Entre novamente.'),
       );
     }
   }
@@ -173,7 +177,7 @@ class AppRecord {
 
   Future<void> delete() async {
     _requireOwner();
-    if (tipo == null) throw StateError('Use o fluxo de exclusão de conta.');
+    if (tipo == null) throw StateError(_mensajeDatos('Utilizá el proceso de eliminación de cuenta.', 'Use o fluxo de exclusão de conta.'));
     await client.request(
       'DELETE',
       '/api/mobile/$tipo/${Uri.encodeComponent(id)}',
@@ -220,7 +224,7 @@ class AppCollection {
 
   Future<AppQuerySnapshot> get() async {
     if (ownerUid == null || ownerUid != client.firebaseUid) {
-      throw const ApiException(401, 'A sessão mudou. Entre novamente.');
+      throw ApiException(401, _mensajeDatos('La sesión cambió. Iniciá sesión nuevamente.', 'A sessão mudou. Entre novamente.'));
     }
     await client.refresh();
     return _snapshot(client.estado);
@@ -228,7 +232,7 @@ class AppCollection {
 
   Future<AppRecord> add(Map<String, dynamic> data) async {
     if (ownerUid == null || ownerUid != client.firebaseUid) {
-      throw const ApiException(401, 'A sessão mudou. Entre novamente.');
+      throw ApiException(401, _mensajeDatos('La sesión cambió. Iniciá sesión nuevamente.', 'A sessão mudou. Entre novamente.'));
     }
     final storageKey = 'studytrack_criacoes_${ownerUid}_$tipo';
     final signatureData = Map<String, dynamic>.from(encodeAppValue(data) as Map)
@@ -249,17 +253,17 @@ class AppCollection {
       final record = doc(pending[signature] as String? ?? newAppId());
       pending[signature] = record.id;
       if (!await preferences.setString(storageKey, jsonEncode(pending))) {
-        throw const ApiException(
+        throw ApiException(
           507,
-          'Não foi possível guardar a identificação deste cadastro no dispositivo.',
+          _mensajeDatos('No se pudo guardar la identificación de este registro en el dispositivo.', 'Não foi possível guardar a identificação deste cadastro no dispositivo.'),
         );
       }
       await record.set(data);
       pending.remove(signature);
       if (!await preferences.setString(storageKey, jsonEncode(pending))) {
-        throw const ApiException(
+        throw ApiException(
           507,
-          'O cadastro foi salvo. Tente confirmar novamente quando houver espaço no dispositivo.',
+          _mensajeDatos('El registro se guardó. Intentá confirmar nuevamente cuando haya espacio en el dispositivo.', 'O cadastro foi salvo. Tente confirmar novamente quando houver espaço no dispositivo.'),
         );
       }
       return record;
