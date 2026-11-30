@@ -198,6 +198,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
         debugPrint('No se pudo actualizar el nombre: $error');
       }
 
+      // Las cuentas Gmail necesitan verificar el correo antes del próximo login.
+      // Intentamos enviar el enlace al crear la cuenta (sin impedir que
+      // la conexión inicial a la API termine si Firebase rechaza el envío).
+      final usuarioCreado = credencial.user;
+      final esGmail = (usuarioCreado?.email ?? '')
+          .toLowerCase()
+          .endsWith('@gmail.com');
+      if (esGmail && usuarioCreado != null && !usuarioCreado.emailVerified) {
+        try {
+          await FirebaseAuth.instance.setLanguageCode(
+            Localizations.localeOf(context).languageCode,
+          );
+          await usuarioCreado.sendEmailVerification();
+        } on FirebaseAuthException catch (error) {
+          debugPrint('No se pudo enviar el correo de verificación: ${error.code}');
+          if (mounted) {
+            _mostrarMensaje(_t(
+              'La cuenta se creó, pero no pudimos enviar la verificación. '
+                  'Podés solicitarla al iniciar sesión.',
+              'A conta foi criada, mas não foi possível enviar a verificação. '
+                  'Você pode solicitá-la ao entrar.',
+            ));
+          }
+        } catch (error) {
+          debugPrint('No se pudo enviar el correo de verificación: $error');
+          if (mounted) {
+            _mostrarMensaje(_t(
+              'La cuenta se creó, pero no pudimos enviar la verificación. '
+                  'Podés solicitarla al iniciar sesión.',
+              'A conta foi criada, mas não foi possível enviar a verificação. '
+                  'Você pode solicitá-la ao entrar.',
+            ));
+          }
+        }
+      }
+
       if (!mounted) return;
       if (!await connectApi(context, acceptance: _legalAcceptance)) return;
       if (!mounted) return;
