@@ -299,8 +299,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // ================================
 
                       Image.asset(
-                        'assets/images/logo_studytrack.png',
-                        height: 110,
+                        'assets/logo_studytrack.png',                         
+                         height: 110,
                       ),
 
                       const SizedBox(height: 20),

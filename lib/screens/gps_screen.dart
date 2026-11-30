@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -30,6 +31,7 @@ class _GpsScreenState extends State<GpsScreen> {
   bool permitirUbicacion = true;
   bool detectarProximidad = true;
   bool buscandoUbicacion = false;
+  int _solicitudGps = 0;
   bool buscandoSugerencias = false;
   bool calculandoRuta = false;
 
@@ -181,6 +183,7 @@ class _GpsScreenState extends State<GpsScreen> {
   // ============================================
 
   Future<void> obtenerUbicacion() async {
+    if (!mounted || buscandoUbicacion) return;
     if (!permitirUbicacion) {
       mostrarMensaje(
         _t(
@@ -191,13 +194,19 @@ class _GpsScreenState extends State<GpsScreen> {
       return;
     }
 
+    final solicitud = ++_solicitudGps;
+    bool vigente() =>
+        mounted && permitirUbicacion && solicitud == _solicitudGps;
+
     setState(() {
       buscandoUbicacion = true;
       estadoGps = 'BUSCANDO...';
     });
 
     try {
-      final servicioActivo = await Geolocator.isLocationServiceEnabled();
+      final servicioActivo = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 8));
+      if (!vigente()) return;
 
       if (!servicioActivo) {
         if (!mounted) return;
@@ -217,10 +226,16 @@ class _GpsScreenState extends State<GpsScreen> {
         return;
       }
 
-      LocationPermission permiso = await Geolocator.checkPermission();
+      LocationPermission permiso = await Geolocator.checkPermission().timeout(
+        const Duration(seconds: 8),
+      );
+      if (!vigente()) return;
 
       if (permiso == LocationPermission.denied) {
-        permiso = await Geolocator.requestPermission();
+        permiso = await Geolocator.requestPermission().timeout(
+          const Duration(seconds: 30),
+        );
+        if (!vigente()) return;
       }
 
       if (permiso == LocationPermission.denied) {
@@ -260,13 +275,13 @@ class _GpsScreenState extends State<GpsScreen> {
       }
 
       final posicion = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 25),
+        locationSettings: LocationSettings(
+          accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 25),
         ),
       );
 
-      if (!mounted || !permitirUbicacion) return;
+      if (!vigente()) return;
 
       setState(() {
         posicionActual = posicion;
@@ -275,12 +290,16 @@ class _GpsScreenState extends State<GpsScreen> {
         precisionGps = '${posicion.accuracy.toStringAsFixed(1)} m';
       });
 
-      await verificarProximidad();
-      await obtenerDireccionActual();
-
-      try {
-        mapController.move(LatLng(posicion.latitude, posicion.longitude), 16);
-      } catch (_) {}
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!vigente()) return;
+        try {
+          mapController.move(LatLng(posicion.latitude, posicion.longitude), 16);
+        } catch (e) {
+          debugPrint('ERROR MAPA GPS: $e');
+        }
+      });
+      unawaited(obtenerDireccionActual());
+      unawaited(verificarProximidad());
 
       mostrarMensaje(
         _t(
@@ -288,10 +307,23 @@ class _GpsScreenState extends State<GpsScreen> {
           'Localização atualizada com sucesso.',
         ),
       );
+    } on TimeoutException {
+      if (!vigente()) return;
+      setState(() {
+        buscandoUbicacion = false;
+        estadoGps = 'ERROR';
+        precisionGps = '--';
+      });
+      mostrarMensaje(
+        _t(
+          'El GPS agotó el tiempo de espera. Revisá los permisos e intentá de nuevo.',
+          'O GPS excedeu o tempo de espera. Confira as permissões e tente novamente.',
+        ),
+      );
     } catch (e) {
       debugPrint('ERROR GPS: $e');
 
-      if (!mounted) return;
+      if (!vigente()) return;
 
       setState(() {
         buscandoUbicacion = false;
@@ -313,7 +345,12 @@ class _GpsScreenState extends State<GpsScreen> {
   // ============================================
 
   Future<void> obtenerDireccionActual() async {
-    if (posicionActual == null) return;
+    final posicion = posicionActual;
+    if (!mounted || !permitirUbicacion || posicion == null) return;
+    final solicitud = _solicitudGps;
+    final idioma = _idiomaNominatim;
+    bool vigente() =>
+        mounted && permitirUbicacion && solicitud == _solicitudGps;
 
     setState(() {
       buscandoDireccionActual = true;
@@ -322,8 +359,8 @@ class _GpsScreenState extends State<GpsScreen> {
 
     try {
       final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
-        'lat': posicionActual!.latitude.toString(),
-        'lon': posicionActual!.longitude.toString(),
+        'lat': posicion.latitude.toString(),
+        'lon': posicion.longitude.toString(),
         'format': 'jsonv2',
         'addressdetails': '1',
         'zoom': '18',
@@ -335,10 +372,11 @@ class _GpsScreenState extends State<GpsScreen> {
           .get(
             uri,
             headers: {
-              'User-Agent':
-                  'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
+              if (!kIsWeb)
+                'User-Agent':
+                    'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
               'Accept': 'application/json',
-              'Accept-Language': _idiomaNominatim,
+              'Accept-Language': idioma,
             },
           )
           .timeout(const Duration(seconds: 15));
@@ -391,7 +429,7 @@ class _GpsScreenState extends State<GpsScreen> {
           ? partes.join(' - ')
           : (datos['display_name']?.toString() ?? 'Dirección no disponible');
 
-      if (!mounted) return;
+      if (!vigente()) return;
 
       setState(() {
         direccionActual = direccion;
@@ -400,7 +438,7 @@ class _GpsScreenState extends State<GpsScreen> {
     } catch (e) {
       debugPrint('ERROR DIRECCIÓN GPS: $e');
 
-      if (!mounted) return;
+      if (!vigente()) return;
 
       setState(() {
         direccionActual = 'Dirección no disponible';
@@ -414,16 +452,23 @@ class _GpsScreenState extends State<GpsScreen> {
   // ============================================
 
   Future<void> verificarProximidad() async {
-    if (!detectarProximidad || posicionActual == null) {
+    final posicion = posicionActual;
+    final solicitud = _solicitudGps;
+    if (!mounted || !detectarProximidad || posicion == null) {
       return;
     }
 
     for (final lugar in ubicaciones) {
+      if (!mounted ||
+          !permitirUbicacion ||
+          !detectarProximidad ||
+          solicitud != _solicitudGps)
+        return;
       final nombre = lugar['nombre'] as String;
 
       final distancia = Geolocator.distanceBetween(
-        posicionActual!.latitude,
-        posicionActual!.longitude,
+        posicion.latitude,
+        posicion.longitude,
         lugar['latitud'] as double,
         lugar['longitud'] as double,
       );
@@ -433,7 +478,9 @@ class _GpsScreenState extends State<GpsScreen> {
           lugaresNotificados.add(nombre);
 
           try {
-            await NotificationService.mostrarProximidad(_nombreLugar(nombre));
+            await NotificationService.mostrarProximidad(
+              _nombreLugar(nombre),
+            ).timeout(const Duration(seconds: 5));
           } catch (e) {
             debugPrint('Aviso de proximidad no disponible: $e');
           }
@@ -491,8 +538,9 @@ class _GpsScreenState extends State<GpsScreen> {
           .get(
             uri,
             headers: {
-              'User-Agent':
-                  'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
+              if (!kIsWeb)
+                'User-Agent':
+                    'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
               'Accept': 'application/json',
               'Accept-Language': _idiomaNominatim,
             },
@@ -683,28 +731,35 @@ class _GpsScreenState extends State<GpsScreen> {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text(_t('🔒 Límite GPS alcanzado', '🔒 Limite de GPS atingido')),
-            content: Text(_t(
-              'Ya utilizaste tus 3 rutas gratuitas de hoy. Activá StudyTrack Premium para calcular rutas ilimitadas.',
-              'Você já utilizou suas 3 rotas gratuitas de hoje. Ative o StudyTrack Premium para calcular rotas ilimitadas.',
-            )),
-            actions: [TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(_t('Entendido', 'Entendi')),
-            )],
+            title: Text(
+              _t('🔒 Límite GPS alcanzado', '🔒 Limite de GPS atingido'),
+            ),
+            content: Text(
+              _t(
+                'Ya utilizaste tus 3 rutas gratuitas de hoy. Activá StudyTrack Premium para calcular rutas ilimitadas.',
+                'Você já utilizou suas 3 rotas gratuitas de hoje. Ative o StudyTrack Premium para calcular rotas ilimitadas.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(_t('Entendido', 'Entendi')),
+              ),
+            ],
           ),
         );
         return;
       }
-    
     } catch (e) {
       debugPrint('No se pudo consultar el contador GPS: $e');
 
       if (mounted) {
-        mostrarMensaje(_t(
-          'No se pudo verificar el límite de rutas. Intentá de nuevo.',
-          'Não foi possível verificar o limite de rotas. Tente novamente.',
-        ));
+        mostrarMensaje(
+          _t(
+            'No se pudo verificar el límite de rutas. Intentá de nuevo.',
+            'Não foi possível verificar o limite de rotas. Tente novamente.',
+          ),
+        );
       }
 
       return;
@@ -742,9 +797,10 @@ class _GpsScreenState extends State<GpsScreen> {
       final respuesta = await http
           .get(
             uri,
-            headers: const {
-              'User-Agent':
-                  'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
+            headers: {
+              if (!kIsWeb)
+                'User-Agent':
+                    'StudyTrack/1.0 (+https://github.com/alfonsomoreira-alt/StudyTrack)',
             },
           )
           .timeout(const Duration(seconds: 20));
@@ -1121,6 +1177,7 @@ class _GpsScreenState extends State<GpsScreen> {
                 permitirUbicacion = v;
 
                 if (!v) {
+                  _solicitudGps++;
                   posicionActual = null;
                   buscandoUbicacion = false;
                   destinoSeleccionado = null;

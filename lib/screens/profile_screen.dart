@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,6 +15,7 @@ import '../l10n/app_localizations.dart';
 import '../services/language_controller.dart';
 import '../services/studytrack_repository.dart';
 import '../theme_controller.dart';
+import '../widgets/delete_account_dialog.dart';
 
 import 'login_screen.dart';
 import 'paywall_screen.dart';
@@ -783,6 +788,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (mounted) setState(() {});
     } on FirebaseAuthException catch (error) {
+      debugPrint('ERROR FIREBASE AUTH: ${error.code}');
+      debugPrint('DETALLE FIREBASE AUTH: ${error.message}');
       _mensaje(
         error.code == 'too-many-requests'
             ? _t(
@@ -962,6 +969,277 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _mensaje(
         _t('No se pudo cerrar la sesión.', 'Não foi possível sair da conta.'),
       );
+    }
+  }
+
+  Future<bool> _verificarIdentidadParaEliminar(User usuario) async {
+    final proveedores = usuario.providerData
+        .map((proveedor) => proveedor.providerId)
+        .toSet();
+
+    try {
+      if (proveedores.contains('google.com')) {
+        final proveedorGoogle = GoogleAuthProvider();
+        final resultado = kIsWeb
+            ? await usuario.reauthenticateWithPopup(proveedorGoogle)
+            : await usuario.reauthenticateWithProvider(proveedorGoogle);
+
+        return resultado.user?.uid == usuario.uid &&
+            FirebaseAuth.instance.currentUser?.uid == usuario.uid;
+      }
+
+      if (proveedores.contains('password')) {
+        final correo = usuario.email;
+        if (correo == null || correo.isEmpty || !mounted) return false;
+
+        String contrasenaIngresada = '';
+        final contrasena = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, actualizarDialogo) => AlertDialog(
+              title: Text(_t('Verificar identidad', 'Verificar identidade')),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      color: bordo,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _t(
+                        'Ingresá tu contraseña actual para confirmar '
+                            'que sos el propietario de esta cuenta.',
+                        'Digite sua senha atual para confirmar '
+                            'que você é o proprietário desta conta.',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: _t('Contraseña actual', 'Senha atual'),
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                      ),
+                      onChanged: (valor) {
+                        actualizarDialogo(() => contrasenaIngresada = valor);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(_textos.commonCancel),
+                ),
+                FilledButton(
+                  onPressed: contrasenaIngresada.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, contrasenaIngresada),
+                  child: Text(_t('Verificar', 'Verificar')),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        if (contrasena == null || contrasena.isEmpty) return false;
+        final resultado = await usuario.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: correo, password: contrasena),
+        );
+        return resultado.user?.uid == usuario.uid &&
+            FirebaseAuth.instance.currentUser?.uid == usuario.uid;
+      }
+
+      if (!mounted) return false;
+      await _informacion(
+        _t('Verificación no disponible', 'Verificação indisponível'),
+        _t(
+          'Este método de inicio de sesión todavía no permite '
+              'verificar la identidad para eliminar la cuenta.',
+          'Este método de login ainda não permite verificar '
+              'a identidade para excluir a conta.',
+        ),
+      );
+      return false;
+    } on FirebaseAuthException catch (error) {
+      debugPrint('ERROR FIREBASE AUTH: ${error.code}');
+      debugPrint('DETALLE FIREBASE AUTH: ${error.message}');
+      if (!mounted) return false;
+      if (error.code == 'popup-closed-by-user' ||
+          error.code == 'cancelled-popup-request') {
+        return false;
+      }
+
+      final mensaje = switch (error.code) {
+        'wrong-password' || 'invalid-credential' => _t(
+          'Contraseña o credenciales incorrectas.',
+          'Senha ou credenciais incorretas.',
+        ),
+        'user-mismatch' => _t(
+          'La cuenta seleccionada no coincide con la actual.',
+          'A conta selecionada não corresponde à conta atual.',
+        ),
+        'network-request-failed' => _t(
+          'Falló la conexión con Firebase. Revisá la conexión e intentá nuevamente.',
+          'Falha na conexão com o Firebase. Verifique a conexão e tente novamente.',
+        ),
+        'unauthorized-domain' => _t(
+          'Este dominio no está autorizado en Firebase Authentication.',
+          'Este domínio não está autorizado no Firebase Authentication.',
+        ),
+        'popup-blocked' => _t(
+          'El navegador bloqueó la ventana de Google. Permití las ventanas emergentes.',
+          'O navegador bloqueou a janela do Google. Permita os pop-ups.',
+        ),
+        'too-many-requests' => _t(
+          'Demasiados intentos. Probá más tarde.',
+          'Muitas tentativas. Tente novamente mais tarde.',
+        ),
+        _ => _t(
+          'No se pudo verificar tu identidad. Intentá nuevamente.',
+          'Não foi possível verificar sua identidade. Tente novamente.',
+        ),
+      };
+      _mensaje('$mensaje (${error.code})');
+      return false;
+    } catch (error) {
+      debugPrint('Error verificando identidad: $error');
+      if (mounted) {
+        _mensaje(
+          _t(
+            'No fue posible verificar tu identidad.',
+            'Não foi possível verificar sua identidade.',
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  // ELIMINACIÓN DE CUENTA: datos conocidos de Firestore y Firebase Auth.
+  Future<void> _solicitarEliminacionCuenta() async {
+    final usuario = _usuario;
+    final correo = usuario?.email;
+    if (_cargando || usuario == null || correo == null || correo.isEmpty)
+      return;
+    final uid = usuario.uid;
+    setState(() => _cargando = true);
+    String etapa = 'confirmacion';
+    bool datosEliminados = false;
+    bool cuentaEliminada = false;
+    try {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ConfirmarEliminacionDialog(
+          correo: correo,
+          portugues: languageController.isPortuguese,
+        ),
+      );
+      if (!mounted || confirmado != true) return;
+      etapa = 'reautenticacion';
+      if (!await _verificarIdentidadParaEliminar(usuario)) return;
+      etapa = 'lectura_firestore';
+      if (!mounted || _usuario?.uid != uid) return;
+
+      final db = FirebaseFirestore.instance;
+      final perfil = db.collection('usuarios').doc(uid);
+      final referencias = <DocumentReference<Map<String, dynamic>>>[];
+      // Una sola escritura por lote para evitar borrados parciales en Firestore.
+      for (final nombre in [
+        'materias',
+        'tareas',
+        'examenes',
+        'sesionesEstudio',
+        'notificaciones',
+      ]) {
+        final datos = await perfil
+            .collection(nombre)
+            .limit(500)
+            .get(const GetOptions(source: Source.server));
+        referencias.addAll(datos.docs.map((doc) => doc.reference));
+        if (referencias.length > 499) {
+          _mensaje(
+            _t(
+              'Hay demasiados datos para esta versión de eliminación.',
+              'Há dados demais para esta versão de exclusão.',
+            ),
+          );
+          return;
+        }
+      }
+      if (!mounted || _usuario?.uid != uid) return;
+      final lote = db.batch();
+      for (final referencia in referencias) {
+        lote.delete(referencia);
+      }
+      lote.delete(perfil);
+      etapa = 'borrado_firestore';
+      await lote.commit();
+      datosEliminados = true;
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('La sesión cambió');
+      }
+      etapa = 'borrado_auth';
+      await usuario.delete();
+      cuentaEliminada = true;
+      // La limpieza local es independiente de la eliminación remota.
+      try {
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          await FlutterLocalNotificationsPlugin().cancelAll();
+        }
+        final claves = await _preferencias.getKeys();
+        for (final clave in claves.where(
+          (c) => c.startsWith('studytrack_${uid}_'),
+        )) {
+          await _preferencias.remove(clave);
+        }
+      } catch (error) {
+        debugPrint('Error de limpieza local: $error');
+      }
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final mensaje = _t('Cuenta eliminada.', 'Conta excluída.');
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+      messenger.showSnackBar(SnackBar(content: Text(mensaje)));
+    } catch (error) {
+      debugPrint('ERROR ELIMINACION ($etapa): $error');
+      if (error is FirebaseException) {
+        debugPrint('CODIGO FIREBASE ELIMINACION: ${error.code}');
+      }
+      if (!mounted) return;
+      _mensaje(
+        cuentaEliminada
+            ? _t(
+                'Cuenta eliminada; revisá la limpieza local.',
+                'Conta excluída; verifique a limpeza local.',
+              )
+            : datosEliminados
+            ? _t(
+                'Los datos se eliminaron, pero la cuenta de acceso no. Volvé a autenticarte y reintentá.',
+                'Os dados foram excluídos, mas a conta de acesso não. Autentique-se novamente e tente outra vez.',
+              )
+            : _t(
+                'No se pudo completar la eliminación. Revisá la conexión y los permisos.',
+                'Não foi possível concluir a exclusão. Verifique a conexão e as permissões.',
+              ),
+      );
+    } finally {
+      if (mounted) setState(() => _cargando = false);
     }
   }
 
@@ -1327,6 +1605,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onTap: _cargando ? null : _cerrarSesion,
                         ),
 
+                        _opcion(
+                          icono: Icons.delete_outline,
+                          titulo: _t('Eliminar cuenta', 'Excluir conta'),
+                          subtitulo: _t(
+                            'Acción permanente e irreversible',
+                            'Ação permanente e irreversível',
+                          ),
+                          peligro: true,
+                          onTap: _cargando ? null : _solicitarEliminacionCuenta,
+                        ),
+
                         if (_cargando)
                           Padding(
                             padding: const EdgeInsets.all(16),
@@ -1358,4 +1647,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-} // Niklaus 
+}
