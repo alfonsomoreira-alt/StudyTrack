@@ -65,6 +65,9 @@ def autenticar_requisicao():
         return None
     if request.path == "/api/legal/documentos" and request.method == "GET":
         return None
+    # Endpoint definitivo: verifica ID token Firebase mesmo após a remoção SQL.
+    if request.path == "/api/auth/firebase/conta" and request.method == "DELETE":
+        return None
     if (request.path == "/api/usuarios" and request.method == "POST") or (
         request.path in ("/api/auth/login", "/api/auth/firebase", "/api/auth/recuperar-senha", "/api/auth/redefinir-senha")
         and request.method == "POST"
@@ -1215,3 +1218,5 @@ from api.mobile import registrar_mobile
 registrar_mobile(app, supabase, _criar_token)
 from api.legal import registrar_documentos
 registrar_documentos(app)
+from api.account_deletion import registrar_exclusao_conta
+registrar_exclusao_conta(app, supabase)
