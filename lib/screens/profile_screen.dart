@@ -1229,7 +1229,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         for (final clave in claves) {
           if (clave.startsWith('studytrack_${usuario.uid}_') ||
               clave == 'studytrack_sesion_pendiente_${usuario.uid}' ||
-              clave.startsWith('studytrack_criacoes_${usuario.uid}_')) {
+              clave.startsWith('studytrack_criacoes_${usuario.uid}_') ||
+              clave == 'studytrack_gps_fecha_${usuario.uid}' ||
+              clave == 'studytrack_gps_rutas_${usuario.uid}') {
             await _preferencias.remove(clave);
           }
         }
