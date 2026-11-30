@@ -98,10 +98,12 @@ class _StudySessionScreenState extends State<StudySessionScreen>
     } catch (_) {
       if (mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _mensaje(_t(
-            'No se pudo recuperar la sesión anterior. Los datos no se borraron.',
-            'Não foi possível recuperar a sessão anterior. Os dados não foram apagados.',
-          ));
+          if (mounted) {
+            _mensaje(_t(
+              'No se pudo recuperar la sesión anterior. Los datos no se borraron.',
+              'Não foi possível recuperar a sessão anterior. Os dados não foram apagados.',
+            ));
+          }
         });
       }
     } finally {
@@ -172,8 +174,10 @@ class _StudySessionScreenState extends State<StudySessionScreen>
     try {
       await _persistirSesion();
     } catch (_) {
-      if (mounted) _mensaje(_t('No se pudo borrar el borrador local.',
-          'Não foi possível excluir o rascunho local.'));
+      if (mounted) {
+        _mensaje(_t('No se pudo borrar el borrador local.',
+            'Não foi possível excluir o rascunho local.'));
+      }
     }
   }
 
@@ -227,8 +231,10 @@ class _StudySessionScreenState extends State<StudySessionScreen>
     try {
       await _persistirSesion();
     } catch (_) {
-      if (mounted) _mensaje(_t('No se pudo proteger el cronómetro localmente.',
-          'Não foi possível proteger o cronômetro localmente.'));
+      if (mounted) {
+        _mensaje(_t('No se pudo proteger el cronómetro localmente.',
+            'Não foi possível proteger o cronômetro localmente.'));
+      }
     }
   }
 
@@ -262,10 +268,12 @@ class _StudySessionScreenState extends State<StudySessionScreen>
       }
       if (mounted) _mensaje(_t('¡Sesión guardada!', 'Sessão salva!'));
     } catch (_) {
-      if (mounted) _mensaje(_t(
-        'No se confirmó el guardado. La sesión del cronómetro se conserva; reintentá.',
-        'Não foi possível confirmar. A sessão do cronômetro foi preservada; tente novamente.',
-      ));
+      if (mounted) {
+        _mensaje(_t(
+          'No se confirmó el guardado. La sesión del cronómetro se conserva; reintentá.',
+          'Não foi possível confirmar. A sessão do cronômetro foi preservada; tente novamente.',
+        ));
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -380,13 +388,15 @@ class _StudySessionScreenState extends State<StudySessionScreen>
           try {
             await _persistirSesion();
           } catch (_) {
-            if (mounted) _mensaje(_t('No se pudo proteger el borrador.',
-                'Não foi possível proteger o rascunho.'));
+            if (mounted) {
+              _mensaje(_t('No se pudo proteger el borrador.',
+                  'Não foi possível proteger o rascunho.'));
+            }
             return;
           }
           if (!mounted) return;
           setState(() => _salidaConfirmada = true);
-          Navigator.of(context).pop();
+          Navigator.of(this.context).pop();
         }
       },
       child: Scaffold(
