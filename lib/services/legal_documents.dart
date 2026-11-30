@@ -1,3 +1,8 @@
+import 'language_controller.dart';
+
+String _mensajeLegal(String es, String pt) =>
+    languageController.isPortuguese ? pt : es;
+
 class LegalDocument {
   final String title;
   final String version;
@@ -24,7 +29,7 @@ class LegalDocument {
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
         text is! String ||
         text.isEmpty) {
-      throw const FormatException('Documentos indisponíveis.');
+      throw FormatException(_mensajeLegal('Documentos no disponibles.', 'Documentos indisponíveis.'));
     }
     return LegalDocument(
       title: title,
@@ -46,7 +51,7 @@ class LegalDocuments {
     if (documents is! Map ||
         documents['termos'] is! Map<String, dynamic> ||
         documents['privacidade'] is! Map<String, dynamic>) {
-      throw const FormatException('Documentos indisponíveis.');
+      throw FormatException(_mensajeLegal('Documentos no disponibles.', 'Documentos indisponíveis.'));
     }
     return LegalDocuments(
       terms: LegalDocument.fromJson(documents['termos']),
