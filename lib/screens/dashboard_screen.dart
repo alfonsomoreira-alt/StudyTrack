@@ -14,6 +14,7 @@ import 'qr_scanner_screen.dart';
 import 'wearable_screen.dart';
 import 'tasks_screen.dart';
 import 'notifications_screen.dart';
+import 'study_session_screen.dart';
 
 // Registros académicos recibidos de la API.
 typedef _Documentos = List<AppQueryDocument>;
@@ -1106,6 +1107,19 @@ class DashboardScreen extends StatelessWidget {
                             'Resumo das sessões de estudo registradas.',
                           ),
                           style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () => _abrirPantalla(
+                            context,
+                            StudySessionScreen(repositorio: repositorio),
+                          ),
+                          icon: const Icon(Icons.timer_outlined),
+                          label: Text(_t(
+                            context,
+                            'Registrar estudio / configurar meta',
+                            'Registrar estudo / configurar meta',
+                          )),
                         ),
                       ],
                     ),
