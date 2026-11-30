@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -46,7 +47,6 @@ class _GpsScreenState extends State<GpsScreen> {
   final FocusNode direccionFocus = FocusNode();
   final MapController mapController = MapController();
   Timer? _debounce;
-  static const int limiteRutasGratis = 3;
   final SharedPreferencesAsync _preferencias = SharedPreferencesAsync();
   bool _comprobandoLimite = false;
 
@@ -670,23 +670,35 @@ class _GpsScreenState extends State<GpsScreen> {
     _comprobandoLimite = true;
     final fecha = DateTime.now();
     final hoy = '${fecha.year}-${fecha.month}-${fecha.day}';
-    const claveFecha = 'studytrack_gps_fecha';
-    const claveContador = 'studytrack_gps_rutas';
+    // Separar consumo por usuario para no heredar rutas de otra cuenta.
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      _comprobandoLimite = false;
+      return;
+    }
+    final claveFecha = 'studytrack_gps_fecha_$uid';
+    final claveContador = 'studytrack_gps_rutas_$uid';
     int usadas = 0;
     try {
       final fechaGuardada = await _preferencias.getString(claveFecha);
       usadas = fechaGuardada == hoy
           ? (await _preferencias.getInt(claveContador) ?? 0)
           : 0;
-      if (!PlanService.premiumActivo && usadas >= limiteRutasGratis) {
+      if (!PlanService.puedeCalcularRuta(usadas)) {
         if (!mounted) return;
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(_t('🔒 Límite GPS alcanzado', '🔒 Limite de GPS atingido')),
             content: Text(_t(
-              'Ya utilizaste tus 3 rutas gratuitas de hoy. Activá StudyTrack Premium para calcular rutas ilimitadas.',
-              'Você já utilizou suas 3 rotas gratuitas de hoje. Ative o StudyTrack Premium para calcular rotas ilimitadas.',
+              'Llegaste al límite de rutas diarias de tu plan '
+              '(${PlanService.nombrePlanActual}): '
+              '${PlanService.limiteRutasActual}. '
+              'Cambiá de plan desde Perfil para obtener más rutas.',
+              'Você atingiu o limite diário de rotas do plano '
+              '(${PlanService.nombrePlanActual}): '
+              '${PlanService.limiteRutasActual}. '
+              'Altere o plano no Perfil para obter mais rotas.',
             )),
             actions: [TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -790,7 +802,7 @@ class _GpsScreenState extends State<GpsScreen> {
       });
 
       // Contabilizar únicamente rutas calculadas correctamente.
-      if (!PlanService.premiumActivo) {
+      if (PlanService.limiteRutasActual != null) {
         try {
           await _preferencias.setString(claveFecha, hoy);
           await _preferencias.setInt(claveContador, usadas + 1);
