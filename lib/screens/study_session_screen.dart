@@ -372,9 +372,10 @@ class _StudySessionScreenState extends State<StudySessionScreen>
 
   @override
   Widget build(BuildContext context) {
-    final acento = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFE57373)
-        : bordo;
+    final tema = Theme.of(context);
+    final esOscuro = tema.brightness == Brightness.dark;
+    final acento = esOscuro ? const Color(0xFFE57373) : bordo;
+    final textoSobreAcento = esOscuro ? Colors.black : Colors.white;
     return PopScope(
       canPop: _salidaConfirmada || _sesionId == null,
       onPopInvokedWithResult: (didPop, result) async {
@@ -405,7 +406,24 @@ class _StudySessionScreenState extends State<StudySessionScreen>
           backgroundColor: bordo,
           foregroundColor: Colors.white,
         ),
-        body: _cargando ? const Center(child: CircularProgressIndicator()) : ListView(
+        body: _cargando
+            ? const Center(child: CircularProgressIndicator())
+            : Theme(
+                data: tema.copyWith(
+                  filledButtonTheme: FilledButtonThemeData(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: acento,
+                      foregroundColor: textoSobreAcento,
+                    ),
+                  ),
+                  outlinedButtonTheme: OutlinedButtonThemeData(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: acento,
+                      side: BorderSide(color: acento),
+                    ),
+                  ),
+                ),
+                child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             StreamBuilder<AppQuerySnapshot>(
@@ -557,6 +575,7 @@ class _StudySessionScreenState extends State<StudySessionScreen>
             ),
           ],
         ),
+              ),
       ),
     );
   }
