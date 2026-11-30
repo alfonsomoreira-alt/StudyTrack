@@ -1,9 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
@@ -1001,10 +1002,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       if (proveedores.contains('google.com')) {
-        final proveedorGoogle = GoogleAuthProvider();
-        final resultado = kIsWeb
-            ? await usuario.reauthenticateWithPopup(proveedorGoogle)
-            : await usuario.reauthenticateWithProvider(proveedorGoogle);
+        // Reautenticación nativa en Android, sin redirección del navegador.
+        UserCredential resultado;
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          await GoogleSignIn.instance.initialize();
+          final cuentaGoogle = await GoogleSignIn.instance.authenticate();
+          final idToken = cuentaGoogle.authentication.idToken;
+          if (idToken == null || idToken.isEmpty) {
+            throw StateError('Google no devolvió un token de identificación.');
+          }
+          resultado = await usuario.reauthenticateWithCredential(
+            GoogleAuthProvider.credential(idToken: idToken),
+          );
+        } else {
+          final proveedorGoogle = GoogleAuthProvider();
+          resultado = kIsWeb
+              ? await usuario.reauthenticateWithPopup(proveedorGoogle)
+              : await usuario.reauthenticateWithProvider(proveedorGoogle);
+        }
 
         return resultado.user?.uid == usuario.uid &&
             FirebaseAuth.instance.currentUser?.uid == usuario.uid;
@@ -1092,6 +1107,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               'a identidade para excluir a conta.',
         ),
       );
+      return false;
+    } on GoogleSignInException catch (error) {
+      debugPrint('Google reauth error: ${error.code} - ${error.description}');
+      if (!mounted) return false;
+      if (error.code != GoogleSignInExceptionCode.canceled) {
+        _mensaje(_t(
+          'No se pudo verificar tu cuenta de Google. Intentá nuevamente.',
+          'Não foi possível verificar sua conta Google. Tente novamente.',
+        ));
+      }
       return false;
     } on FirebaseAuthException catch (error) {
       if (!mounted) return false;
