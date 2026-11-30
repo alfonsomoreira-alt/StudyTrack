@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../services/api_client.dart';
 import '../services/api_login.dart';
 import '../services/legal_documents.dart';
+import '../services/language_controller.dart';
 import '../widgets/legal_consent.dart';
 import 'dashboard_screen.dart';
 
@@ -208,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (esGmail && usuarioCreado != null && !usuarioCreado.emailVerified) {
         try {
           await FirebaseAuth.instance.setLanguageCode(
-            Localizations.localeOf(context).languageCode,
+            languageController.locale.languageCode,
           );
           await usuarioCreado.sendEmailVerification();
         } on FirebaseAuthException catch (error) {
