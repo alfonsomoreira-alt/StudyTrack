@@ -181,15 +181,38 @@ class _TasksScreenState extends State<TasksScreen> {
       return;
     }
 
+    // Cargar las materias reales de la API para asociar cada tarea
+    // al ID que utiliza el Dashboard al calcular el progreso.
+    List<AppQueryDocument> materiasDisponibles;
+    try {
+      final consulta = await repositorio.materias.get();
+      materiasDisponibles = [...consulta.docs]
+        ..sort((a, b) {
+          final nombreA = a.data()['nombre']?.toString().toLowerCase() ?? '';
+          final nombreB = b.data()['nombre']?.toString().toLowerCase() ?? '';
+          return nombreA.compareTo(nombreB);
+        });
+    } catch (error) {
+      debugPrint('Error al cargar materias para la tarea: $error');
+      mostrarMensaje(_t(
+        'No se pudieron cargar las materias. Intentá nuevamente.',
+        'Não foi possível carregar as disciplinas. Tente novamente.',
+      ));
+      return;
+    }
+
     if (!mounted) return;
     final resultado = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => const _NuevaTareaDialog(),
+      builder: (context) => _NuevaTareaDialog(
+        materias: materiasDisponibles,
+      ),
     );
 
     if (!mounted || resultado == null) return;
 
     final titulo = resultado['titulo'] as String;
+    final materiaId = resultado['materiaId'] as String;
     final fechaEntrega = resultado['fecha'] as DateTime;
     final minutosAntes = resultado['minutosAntes'] as int;
 
@@ -234,7 +257,7 @@ class _TasksScreenState extends State<TasksScreen> {
       await repositorio.tareas.add({
         'titulo': titulo.trim(),
         'descripcion': '',
-        'materiaId': '',
+        'materiaId': materiaId,
         'fechaEntrega': AppTimestamp.fromDate(fechaEntrega),
         'prioridad': 'MEDIA',
         'minutosAntes': minutosAntes,
@@ -707,7 +730,9 @@ class _TasksScreenState extends State<TasksScreen> {
 // =====================================================
 
 class _NuevaTareaDialog extends StatefulWidget {
-  const _NuevaTareaDialog();
+  final List<AppQueryDocument> materias;
+
+  const _NuevaTareaDialog({required this.materias});
 
   @override
   State<_NuevaTareaDialog> createState() => _NuevaTareaDialogState();
@@ -717,6 +742,7 @@ class _NuevaTareaDialogState extends State<_NuevaTareaDialog> {
   final TextEditingController tituloController = TextEditingController();
 
   late DateTime fecha;
+  String? materiaId;
 
   int minutosAntes = 10;
 
@@ -729,6 +755,8 @@ class _NuevaTareaDialogState extends State<_NuevaTareaDialog> {
     super.initState();
 
     fecha = DateTime.now().add(const Duration(days: 1));
+    // Sin materias, se permiten tareas generales sin asociación.
+    if (widget.materias.isEmpty) materiaId = '';
   }
 
   @override
@@ -810,6 +838,22 @@ class _NuevaTareaDialogState extends State<_NuevaTareaDialog> {
     }
 
     // ==========================================
+    // VALIDAR MATERIA
+    // ==========================================
+
+    if (materiaId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t(
+            'Seleccioná una materia o elegí Tarea general.',
+            'Selecione uma disciplina ou escolha Tarefa geral.',
+          )),
+        ),
+      );
+      return;
+    }
+
+    // ==========================================
     // VALIDAR FECHA
     // ==========================================
 
@@ -857,6 +901,7 @@ class _NuevaTareaDialogState extends State<_NuevaTareaDialog> {
 
     Navigator.pop(context, {
       'titulo': titulo,
+      'materiaId': materiaId,
       'fecha': fecha,
       'minutosAntes': minutosAntes,
     });
@@ -894,6 +939,56 @@ class _NuevaTareaDialogState extends State<_NuevaTareaDialog> {
 
                 border: const OutlineInputBorder(),
               ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // =====================================
+            // MATERIA DE LA TAREA
+            // =====================================
+            DropdownButtonFormField<String>(
+              initialValue: materiaId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: _t('Materia', 'Disciplina'),
+                prefixIcon: Icon(
+                  Icons.menu_book_outlined,
+                  color: _colorAcento(context),
+                ),
+                border: const OutlineInputBorder(),
+                helperMaxLines: 2,
+                helperText: widget.materias.isEmpty
+                    ? _t(
+                        'Sin materias registradas: se guardará como tarea general.',
+                        'Sem disciplinas cadastradas: será salva como tarefa geral.',
+                      )
+                    : _t(
+                        'Elegí la materia para actualizar su progreso.',
+                        'Escolha a disciplina para atualizar seu progresso.',
+                      ),
+              ),
+              items: [
+                DropdownMenuItem<String>(
+                  value: '',
+                  child: Text(
+                    _t('Tarea general (sin materia)', 'Tarefa geral (sem disciplina)'),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ...widget.materias.map((materia) => DropdownMenuItem<String>(
+                      value: materia.id,
+                      child: Text(
+                        materia.data()['nombre']?.toString() ??
+                            _t('Materia', 'Disciplina'),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    )),
+              ],
+              onChanged: (valor) {
+                setState(() {
+                  materiaId = valor;
+                });
+              },
             ),
 
             const SizedBox(height: 16),
