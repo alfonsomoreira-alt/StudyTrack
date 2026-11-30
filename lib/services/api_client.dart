@@ -4,6 +4,10 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'legal_documents.dart';
+import 'language_controller.dart';
+
+String _mensajeApi(String es, String pt) =>
+    languageController.isPortuguese ? pt : es;
 
 class ApiException implements Exception {
   final int statusCode;
@@ -57,7 +61,7 @@ class ApiClient {
         _baseUrl.userInfo.isNotEmpty ||
         _baseUrl.hasQuery ||
         _baseUrl.hasFragment) {
-      throw ArgumentError('Configure uma URL HTTPS válida para a API.');
+      throw ArgumentError(_mensajeApi('Configurá una URL HTTPS válida para la API.', 'Configure uma URL HTTPS válida para a API.'));
     }
     _changes = StreamController<Map<String, dynamic>>.broadcast(
       onListen: () {
@@ -104,9 +108,9 @@ class ApiClient {
         _requireGeneration(generation);
         importing = response['importado'] != true;
         if (importing && response['continuar'] != true) {
-          throw const ApiException(
+          throw ApiException(
             502,
-            'A importação não foi confirmada. Tente entrar novamente.',
+            _mensajeApi('No se confirmó la importación. Intentá iniciar sesión nuevamente.', 'A importação não foi confirmada. Tente entrar novamente.'),
           );
         }
       }
@@ -122,9 +126,9 @@ class ApiClient {
     try {
       return LegalDocuments.fromJson(response);
     } on FormatException {
-      throw const ApiException(
+      throw ApiException(
         502,
-        'Não foi possível carregar os documentos. Tente novamente.',
+        _mensajeApi('No se pudieron cargar los documentos. Intentá nuevamente.', 'Não foi possível carregar os documentos. Tente novamente.'),
       );
     }
   }
@@ -167,7 +171,7 @@ class ApiClient {
     final idToken = await _firebaseToken();
     _requireGeneration(generation);
     if (idToken == null || idToken.isEmpty) {
-      throw const ApiException(401, 'Entre novamente na sua conta.');
+      throw ApiException(401, _mensajeApi('Iniciá sesión nuevamente.', 'Entre novamente na sua conta.'));
     }
     final response = _checked(
       await _send(
@@ -183,12 +187,12 @@ class ApiClient {
     _requireGeneration(generation);
     final jwt = response['token'];
     if (jwt is! String || jwt.isEmpty) {
-      throw const ApiException(502, 'A API retornou uma sessão inválida.');
+      throw ApiException(502, _mensajeApi('La API devolvió una sesión inválida.', 'A API retornou uma sessão inválida.'));
     }
     final newUid = (response['usuario'] as Map?)?['firebase_uid'] as String?;
     if (_firebaseUid != null && _firebaseUid != newUid) {
       _clearSession();
-      throw const ApiException(401, 'A conta mudou. Entre novamente.');
+      throw ApiException(401, _mensajeApi('La cuenta cambió. Iniciá sesión nuevamente.', 'A conta mudou. Entre novamente.'));
     }
     _token = jwt;
     _firebaseUid = newUid;
@@ -268,7 +272,7 @@ class ApiClient {
     final firebaseToken = await _firebaseToken();
     _requireGeneration(generation);
     if (firebaseToken == null) {
-      throw const ApiException(401, 'Entre novamente na sua conta.');
+      throw ApiException(401, _mensajeApi('Iniciá sesión nuevamente.', 'Entre novamente na sua conta.'));
     }
     final legacy = _checked(
       await _send(
@@ -280,7 +284,7 @@ class ApiClient {
     _requireGeneration(generation);
     final token = legacy['token'];
     if (token is! String || token.isEmpty) {
-      throw const ApiException(502, 'A API retornou uma sessão inválida.');
+      throw ApiException(502, _mensajeApi('La API devolvió una sesión inválida.', 'A API retornou uma sessão inválida.'));
     }
     _checked(
       await _send(
@@ -310,7 +314,7 @@ class ApiClient {
 
   void _requireGeneration(int generation) {
     if (generation != _generation) {
-      throw const ApiException(401, 'A sessão mudou. Entre novamente.');
+      throw ApiException(401, _mensajeApi('La sesión cambió. Iniciá sesión nuevamente.', 'A sessão mudou. Entre novamente.'));
     }
   }
 
@@ -323,7 +327,7 @@ class ApiClient {
     if (!path.startsWith('/') ||
         path.startsWith('//') ||
         path.contains('://')) {
-      throw ArgumentError('Caminho de API inválido.');
+      throw ArgumentError(_mensajeApi('Ruta de API inválida.', 'Caminho de API inválido.'));
     }
     final uri = Uri.parse(
       '${_baseUrl.toString().replaceFirst(RegExp(r'/$'), '')}$path',
@@ -344,20 +348,20 @@ class ApiClient {
       ).timeout(timeout);
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Resposta inesperada da API');
+        throw FormatException(_mensajeApi('Respuesta inesperada de la API', 'Resposta inesperada da API'));
       }
       return (response.statusCode, decoded);
     } on TimeoutException {
-      throw const ApiException(408, 'A conexão demorou. Tente novamente.');
+      throw ApiException(408, _mensajeApi('La conexión demoró demasiado. Intentá nuevamente.', 'A conexão demorou. Tente novamente.'));
     } on http.ClientException {
-      throw const ApiException(
+      throw ApiException(
         503,
-        'Não foi possível acessar a API. Confira sua conexão.',
+        _mensajeApi('No se pudo acceder a la API. Revisá tu conexión.', 'Não foi possível acessar a API. Confira sua conexão.'),
       );
     } on FormatException {
-      throw const ApiException(
+      throw ApiException(
         502,
-        'O servidor retornou uma resposta inesperada.',
+        _mensajeApi('El servidor devolvió una respuesta inesperada.', 'O servidor retornou uma resposta inesperada.'),
       );
     }
   }
@@ -367,7 +371,7 @@ class ApiClient {
       throw ApiException(
         response.$1,
         response.$2['erro']?.toString() ??
-            'Não foi possível concluir a operação.',
+            _mensajeApi('No se pudo completar la operación.', 'Não foi possível concluir a operação.'),
         codigo: response.$2['codigo'] as String?,
       );
     }
