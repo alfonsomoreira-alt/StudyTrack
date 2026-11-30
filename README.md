@@ -30,7 +30,7 @@
 | **Herramientas** | GPS, mapas y lectura de códigos QR |
 | **Experiencia** | Interfaz en español y portugués, con modos claro y oscuro |
 
-> **Nota sobre privacidad:** la eliminación de la cuenta de Firebase está implementada en el cliente; la eliminación completa de datos académicos en Supabase requiere una operación de servidor verificada.
+> **Eliminación de cuenta:** el flujo de Perfil solicita confirmación y reautenticación y utiliza `DELETE /api/auth/firebase/conta` para eliminar los datos legados de Firestore, el registro y sus datos vinculados en Supabase y, al final, la identidad de Firebase Authentication. Requiere publicar el backend actualizado con permisos Firebase Admin y la función SQL `excluir_conta_studytrack`. Si falla algún paso, se informa que la eliminación no se completó y se puede reintentar. Los registros anteriores huérfanos de Firebase requieren revisión administrativa; nunca se eliminan solo por coincidencia de correo.
 
 Esta versão mantém o login por e-mail e Google no Firebase Authentication e envia os dados do aplicativo à API Flask. Perfil, foto, matérias, tarefas, provas, sessões de estudo, plano e histórico de avisos são persistidos no Supabase. A interface usa português brasileiro e espanhol.
 
