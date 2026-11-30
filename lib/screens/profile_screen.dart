@@ -1224,6 +1224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       // Limpiar datos locales propios de la identidad eliminada.
       // Las preferencias globales (idioma/tema) pertenecen al dispositivo.
+      bool limpiezaLocalCompleta = true;
       try {
         final claves = await _preferencias.getKeys();
         for (final clave in claves) {
@@ -1236,12 +1237,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }
         }
       } catch (error) {
+        limpiezaLocalCompleta = false;
         debugPrint('No se pudieron limpiar todas las preferencias locales: $error');
       }
 
       try {
         await FirebaseAuth.instance.signOut();
       } catch (error) {
+        limpiezaLocalCompleta = false;
         debugPrint('No se pudo limpiar la sesión de Firebase: $error');
       }
       ApiClient.instance.limpiarSesionLocal();
@@ -1254,10 +1257,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         (route) => false,
       );
       messenger.showSnackBar(SnackBar(
-        content: Text(_t(
-          'Cuenta y datos eliminados definitivamente.',
-          'Conta e dados excluídos definitivamente.',
-        )),
+        content: Text(limpiezaLocalCompleta
+            ? _t(
+                'Cuenta y datos eliminados definitivamente.',
+                'Conta e dados excluídos definitivamente.',
+              )
+            : _t(
+                'Cuenta y datos del servidor eliminados. '
+                    'No se pudo limpiar toda la información local del dispositivo.',
+                'Conta e dados do servidor excluídos. '
+                    'Não foi possível limpar todos os dados locais do dispositivo.',
+              )),
       ));
     } on ApiException catch (error) {
       if (!mounted) return;
