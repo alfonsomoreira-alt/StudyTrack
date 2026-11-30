@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 
@@ -15,7 +18,8 @@ class StudySessionScreen extends StatefulWidget {
   State<StudySessionScreen> createState() => _StudySessionScreenState();
 }
 
-class _StudySessionScreenState extends State<StudySessionScreen> {
+class _StudySessionScreenState extends State<StudySessionScreen>
+    with WidgetsBindingObserver {
   static const Color bordo = Color(0xFF670810);
   final Stopwatch _reloj = Stopwatch();
   final TextEditingController _minutosController = TextEditingController();
@@ -23,60 +27,220 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
   String _materiaId = '';
   bool _guardando = false;
   bool _salidaConfirmada = false;
+  bool _cargando = true;
+  String? _sesionId;
+  DateTime? _fechaSesion;
+  DateTime? _tramoDesde;
+  int _segundosPrevios = 0;
+  Future<void> _escrituras = Future<void>.value();
+  final SharedPreferencesAsync _preferencias = SharedPreferencesAsync();
+  String get _claveSesion => 'studytrack_sesion_pendiente_${widget.repositorio.uid}';
+
+  int get _segundosActuales {
+    final adicional = _tramoDesde == null
+        ? 0 : DateTime.now().difference(_tramoDesde!).inSeconds.clamp(0, 86400);
+    return (_segundosPrevios + adicional).clamp(0, 86400);
+  }
+
+  bool get _estaCorriendo => _tramoDesde != null;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _recuperarSesion();
+  }
+
+  Future<void> _persistirSesion() {
+    final contenido = _sesionId == null ? null : jsonEncode({
+      'id': _sesionId,
+      'fecha': _fechaSesion!.toUtc().toIso8601String(),
+      'materiaId': _materiaId,
+      'segundos': _segundosPrevios,
+      'tramo': _tramoDesde?.toUtc().toIso8601String(),
+    });
+    _escrituras = _escrituras.catchError((Object _) {}).then((_) async {
+      if (contenido == null) {
+        await _preferencias.remove(_claveSesion);
+      } else {
+        await _preferencias.setString(_claveSesion, contenido);
+      }
+    });
+    return _escrituras;
+  }
+
+  Future<void> _recuperarSesion() async {
+    try {
+      final guardado = await _preferencias.getString(_claveSesion);
+      if (guardado != null) {
+        final datos = jsonDecode(guardado) as Map<String, dynamic>;
+        final tramo = datos['tramo'] == null
+            ? null : DateTime.parse(datos['tramo'] as String);
+        _sesionId = datos['id'] as String;
+        _fechaSesion = DateTime.parse(datos['fecha'] as String);
+        _materiaId = datos['materiaId'] as String? ?? '';
+        _segundosPrevios = (datos['segundos'] as num).toInt().clamp(0, 86400);
+        if (tramo != null) {
+          _segundosPrevios = (_segundosPrevios +
+              DateTime.now().difference(tramo).inSeconds.clamp(0, 86400))
+              .clamp(0, 86400);
+        }
+        // Al reabrir, la sesión se recupera PAUSADA. El usuario confirma
+        // si el tiempo transcurrido corresponde a tiempo real de estudio.
+        _tramoDesde = null;
+        await _persistirSesion();
+        if (mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _dialogoRecuperacion(tramo != null);
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _mensaje(_t(
+            'No se pudo recuperar la sesión anterior. Los datos no se borraron.',
+            'Não foi possível recuperar a sessão anterior. Os dados não foram apagados.',
+          ));
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
+
+  Future<void> _dialogoRecuperacion(bool estabaCorriendo) async {
+    final conservar = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('Sesión recuperada', 'Sessão recuperada')),
+        content: Text(estabaCorriendo
+            ? _t('El tiempo incluye lo transcurrido mientras la app estuvo cerrada. Verificá si realmente estudiaste todo ese período. Si no, descartá y registrá los minutos reales manualmente.',
+                'O tempo inclui o período em que o app esteve fechado. Confira antes de salvar; caso contrário descarte e registre manualmente.')
+            : _t('Tu sesión quedó guardada en este dispositivo y está pausada.',
+                'Sua sessão ficou salva neste dispositivo e está pausada.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_t('Descartar', 'Descartar')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_t('Conservar', 'Manter')),
+          ),
+        ],
+      ),
+    );
+    if (conservar == false && mounted) await _descartarSesion();
+  }
+
+  Future<void> _descartarSesion() async {
+    _actualizador?.cancel();
+    _reloj.stop();
+    _reloj.reset();
+    _tramoDesde = null;
+    _segundosPrevios = 0;
+    _sesionId = null;
+    _fechaSesion = null;
+    if (mounted) setState(() {});
+    try {
+      await _persistirSesion();
+    } catch (_) {
+      if (mounted) _mensaje(_t('No se pudo borrar el borrador local.',
+          'Não foi possível excluir o rascunho local.'));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_sesionId != null) {
+      _persistirSesion();
+      if (state == AppLifecycleState.resumed && mounted) setState(() {});
+    }
+  }
+
 
   String _t(String es, String pt) =>
       Localizations.localeOf(context).languageCode == 'pt' ? pt : es;
 
   String get _tiempo {
-    final total = _reloj.elapsed.inSeconds;
+    final total = _segundosActuales;
     final horas = (total ~/ 3600).toString().padLeft(2, '0');
     final minutos = ((total ~/ 60) % 60).toString().padLeft(2, '0');
     final segundos = (total % 60).toString().padLeft(2, '0');
     return '$horas:$minutos:$segundos';
   }
 
-  void _iniciarPausar() {
-    if (_reloj.isRunning) {
-      _reloj.stop();
+  Future<void> _iniciarPausar() async {
+    if (_guardando || _cargando) return;
+    if (_estaCorriendo) {
+      _segundosPrevios = _segundosActuales;
+      _tramoDesde = null;
       _actualizador?.cancel();
     } else {
-      _reloj.start();
+      if (_segundosActuales >= 86400) {
+        _mensaje(_t('Máximo 24 horas por sesión.', 'Máximo de 24 horas por sessão.'));
+        return;
+      }
+      _sesionId ??= newAppId();
+      _fechaSesion ??= DateTime.now();
+      _tramoDesde = DateTime.now();
       _actualizador?.cancel();
       _actualizador = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        if (_segundosActuales >= 86400) {
+          _segundosPrevios = 86400;
+          _tramoDesde = null;
+          _actualizador?.cancel();
+          _persistirSesion();
+        }
+        setState(() {});
       });
     }
     setState(() {});
+    try {
+      await _persistirSesion();
+    } catch (_) {
+      if (mounted) _mensaje(_t('No se pudo proteger el cronómetro localmente.',
+          'Não foi possível proteger o cronômetro localmente.'));
+    }
   }
 
   Future<void> _guardarSesion(int minutos, {required bool cronometro}) async {
     if (_guardando) return;
+    if (cronometro && _estaCorriendo) {
+      _segundosPrevios = _segundosActuales;
+      _tramoDesde = null;
+      _actualizador?.cancel();
+    }
     if (minutos < 1 || minutos > 1440) {
-      _mensaje(_t('Ingresá entre 1 y 1440 minutos.', 'Informe de 1 a 1440 minutos.'));
+      _mensaje(_t('Ingresá entre 1 y 1440 minutos.',
+          'Informe de 1 a 1440 minutos.'));
       return;
     }
     setState(() => _guardando = true);
     try {
-      await widget.repositorio.registrarEstudio(
-        minutos: minutos,
-        materiaId: _materiaId,
-      );
-      if (!mounted) return;
       if (cronometro) {
-        _reloj.stop();
-        _reloj.reset();
-        _actualizador?.cancel();
+        await _persistirSesion();
+        // ID fijo para que reintentos no creen registros duplicados.
+        await widget.repositorio.sesionesEstudio.doc(_sesionId!).set({
+          'materiaId': _materiaId,
+          'minutos': minutos,
+          'fecha': AppTimestamp.fromDate(_fechaSesion!),
+        });
+        await _descartarSesion();
       } else {
+        await widget.repositorio.registrarEstudio(
+          minutos: minutos, materiaId: _materiaId);
         _minutosController.clear();
       }
-      setState(() {});
-      _mensaje(_t('¡Sesión guardada! Tu meta semanal se actualizará.',
-          'Sessão salva! Sua meta semanal será atualizada.'));
+      if (mounted) _mensaje(_t('¡Sesión guardada!', 'Sessão salva!'));
     } catch (_) {
-      if (mounted) {
-        _mensaje(_t('No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
-            'Não foi possível salvar. Verifique sua conexão e tente novamente.'));
-      }
+      if (mounted) _mensaje(_t(
+        'No se confirmó el guardado. La sesión del cronómetro se conserva; reintentá.',
+        'Não foi possível confirmar. A sessão do cronômetro foi preservada; tente novamente.',
+      ));
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -141,14 +305,14 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
   }
 
   Future<bool> _confirmarSalida() async {
-    if (_reloj.elapsed == Duration.zero) return true;
+    if (_sesionId == null) return true;
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text(_t('¿Salir sin guardar?', 'Sair sem salvar?')),
+            title: Text(_t('¿Salir de la pantalla?', 'Sair da tela?')),
             content: Text(_t(
-                'El tiempo que no guardaste se perderá.',
-                'O tempo não salvo será perdido.')),
+                'La sesión se guardará en este dispositivo para recuperarla después.',
+                'A sessão ficará salva neste dispositivo para recuperação.')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
@@ -166,6 +330,7 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _actualizador?.cancel();
     _reloj.stop();
     _minutosController.dispose();
@@ -178,10 +343,23 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
         ? const Color(0xFFE57373)
         : bordo;
     return PopScope(
-      canPop: _salidaConfirmada || _reloj.elapsed == Duration.zero,
+      canPop: _salidaConfirmada || _sesionId == null,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (await _confirmarSalida() && context.mounted) {
+          if (_estaCorriendo) {
+            _segundosPrevios = _segundosActuales;
+            _tramoDesde = null;
+            _actualizador?.cancel();
+          }
+          try {
+            await _persistirSesion();
+          } catch (_) {
+            if (mounted) _mensaje(_t('No se pudo proteger el borrador.',
+                'Não foi possível proteger o rascunho.'));
+            return;
+          }
+          if (!mounted) return;
           setState(() => _salidaConfirmada = true);
           Navigator.of(context).pop();
         }
@@ -192,7 +370,7 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
           backgroundColor: bordo,
           foregroundColor: Colors.white,
         ),
-        body: ListView(
+        body: _cargando ? const Center(child: CircularProgressIndicator()) : ListView(
           padding: const EdgeInsets.all(20),
           children: [
             StreamBuilder<AppQuerySnapshot>(
@@ -226,7 +404,7 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
                     border: const OutlineInputBorder(),
                   ),
                   items: opciones,
-                  onChanged: _guardando
+                  onChanged: _guardando || _sesionId != null
                       ? null
                       : (valor) => setState(() => _materiaId = valor ?? ''),
                 );
@@ -254,31 +432,25 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
                       children: [
                         FilledButton.icon(
                           onPressed: _guardando ? null : _iniciarPausar,
-                          icon: Icon(_reloj.isRunning ? Icons.pause : Icons.play_arrow),
-                          label: Text(_reloj.isRunning
+                          icon: Icon(_estaCorriendo ? Icons.pause : Icons.play_arrow),
+                          label: Text(_estaCorriendo
                               ? _t('Pausar', 'Pausar')
                               : _t('Iniciar / continuar', 'Iniciar / continuar')),
                         ),
                         OutlinedButton.icon(
-                          onPressed: _guardando || _reloj.elapsed == Duration.zero
-                              ? null
-                              : () {
-                                  _reloj.stop();
-                                  _actualizador?.cancel();
-                                  _reloj.reset();
-                                  setState(() {});
-                                },
+                          onPressed: _guardando || _sesionId == null
+                              ? null : _descartarSesion,
                           icon: const Icon(Icons.restart_alt),
-                          label: Text(_t('Reiniciar', 'Reiniciar')),
+                          label: Text(_t('Descartar', 'Descartar')),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: _guardando || _reloj.elapsed.inMinutes < 1 ||
-                              _reloj.elapsed.inMinutes > 1440
+                      onPressed: _guardando || _sesionId == null || _segundosActuales < 60 ||
+                              _segundosActuales > 86400
                           ? null
-                          : () => _guardarSesion(_reloj.elapsed.inMinutes,
+                          : () => _guardarSesion(_segundosActuales ~/ 60,
                               cronometro: true),
                       icon: const Icon(Icons.save_outlined),
                       label: Text(_t('Finalizar y guardar', 'Finalizar e salvar')),
@@ -312,7 +484,7 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: _guardando
+                      onPressed: _guardando || _sesionId != null
                           ? null
                           : () => _guardarSesion(
                                 int.tryParse(_minutosController.text.trim()) ?? 0,
