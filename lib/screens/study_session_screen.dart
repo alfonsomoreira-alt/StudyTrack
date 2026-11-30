@@ -22,6 +22,7 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
   Timer? _actualizador;
   String _materiaId = '';
   bool _guardando = false;
+  bool _salidaConfirmada = false;
 
   String _t(String es, String pt) =>
       Localizations.localeOf(context).languageCode == 'pt' ? pt : es;
@@ -175,10 +176,13 @@ class _StudySessionScreenState extends State<StudySessionScreen> {
         ? const Color(0xFFE57373)
         : bordo;
     return PopScope(
-      canPop: _reloj.elapsed == Duration.zero,
+      canPop: _salidaConfirmada || _reloj.elapsed == Duration.zero,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        if (await _confirmarSalida() && context.mounted) Navigator.of(context).pop();
+        if (await _confirmarSalida() && context.mounted) {
+          setState(() => _salidaConfirmada = true);
+          Navigator.of(context).pop();
+        }
       },
       child: Scaffold(
         appBar: AppBar(
